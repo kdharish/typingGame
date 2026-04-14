@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import StageSelector from '../../components/StageSelector';
 import ProgressDisplay from '../../components/ProgressDisplay';
 import './IntermediateGame.css';
 
 const IntermediateGame = () => {
-  const letterPairs = [
+  const letterPairs = useMemo(() => [
     'th', 'er', 'in', 'an', 're', 'on', 'at', 'en', 'es', 'ed',
     'te', 'al', 'it', 'as', 'le', 'is', 'or', 'st', 'nt', 'ar'
-  ];
+  ], []);
 
   const maxStages = 5;
   const pairsPerStage = 4;
@@ -60,27 +60,6 @@ const IntermediateGame = () => {
   const [randomNumbersStage4, setRandomNumbersStage4] = useState(generateRandomNumbersStage4());
   const [randomAlphanumericStage5, setRandomAlphanumericStage5] = useState(generateRandomAlphanumericStage5());
 
-  const getPairsForStage = (stageNumber) => {
-    if (stageNumber === 2) {
-      // Stage 2: Return 20 randomly selected 2-digit numbers
-      return randomNumbers;
-    } else if (stageNumber === 3) {
-      // Stage 3: Return 20 random shuffled letter pairs
-      return randomPairsStage3;
-    } else if (stageNumber === 4) {
-      // Stage 4: Return 20 random 2-digit numbers
-      return randomNumbersStage4;
-    } else if (stageNumber === 5) {
-      // Stage 5: Return 20 random 3-character alphanumeric combinations
-      return randomAlphanumericStage5;
-    } else {
-      // Other stages (1): Return standard letter pairs
-      const startIndex = (stageNumber - 1) * pairsPerStage;
-      const endIndex = startIndex + pairsPerStage;
-      return letterPairs.slice(startIndex, endIndex);
-    }
-  };
-
   const [stage, setStage] = useState(1);
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [input, setInput] = useState('');
@@ -104,6 +83,42 @@ const IntermediateGame = () => {
   
   const totalTimerRef = useRef(null);
   const itemTimerRef = useRef(null);
+
+  const getPairsForStage = useCallback((stageNumber) => {
+    if (stageNumber === 2) return randomNumbers;
+    if (stageNumber === 3) return randomPairsStage3;
+    if (stageNumber === 4) return randomNumbersStage4;
+    if (stageNumber === 5) return randomAlphanumericStage5;
+    const startIndex = (stageNumber - 1) * pairsPerStage;
+    return letterPairs.slice(startIndex, startIndex + pairsPerStage);
+  }, [randomNumbers, randomPairsStage3, randomNumbersStage4, randomAlphanumericStage5, letterPairs, pairsPerStage]);
+
+  const nextPair = useCallback(() => {
+    setInput('');
+    setItemTimer(getTimerForStage(stage));
+
+    const getMaxIndex = () => {
+      if (stage === 1) return letterPairs.length - 1;
+      if (stage === 2 || stage === 3 || stage === 4) return itemsPerStage34 - 1;
+      if (stage === 5) return itemsStage5 - 1;
+      return pairsPerStage - 1;
+    };
+
+    const maxIndex = getMaxIndex();
+
+    if (currentWordIndex < maxIndex) {
+      const nextIndex = currentWordIndex + 1;
+      setCurrentWordIndex(nextIndex);
+      setPairStatus(prev => {
+        const next = [...prev];
+        next[nextIndex] = 'current';
+        return next;
+      });
+    } else {
+      setCompleted(true);
+      setIsActive(false);
+    }
+  }, [stage, currentWordIndex, letterPairs.length, itemsPerStage34, itemsStage5, pairsPerStage]);
 
   useEffect(() => {
     if (isActive) {
@@ -140,7 +155,7 @@ const IntermediateGame = () => {
       }
     }
     return () => clearTimeout(itemTimerRef.current);
-  }, [isActive, itemTimer, stage, currentWordIndex]);
+  }, [isActive, itemTimer, stage, currentWordIndex, nextPair]);
 
   useEffect(() => {
     let targetPair;
@@ -187,7 +202,7 @@ const IntermediateGame = () => {
       });
       nextPair();
     }
-  }, [input, currentWordIndex, stage]);
+  }, [input, currentWordIndex, stage, getPairsForStage, letterPairs, randomPairsStage3, randomNumbersStage4, randomAlphanumericStage5, nextPair]);
 
   const selectStage = (selectedStage) => {
     if (totalTimerRef.current) {
@@ -234,33 +249,6 @@ const IntermediateGame = () => {
     });
   };
 
-  const nextPair = () => {
-    setInput('');
-    setItemTimer(getTimerForStage(stage));
-    
-    const getMaxIndex = () => {
-      if (stage === 1) return letterPairs.length - 1;
-      if (stage === 2 || stage === 3 || stage === 4) return itemsPerStage34 - 1;
-      if (stage === 5) return itemsStage5 - 1;
-      return pairsPerStage - 1;
-    };
-
-    const maxIndex = getMaxIndex();
-    
-    if (currentWordIndex < maxIndex) {
-      const nextIndex = currentWordIndex + 1;
-      setCurrentWordIndex(nextIndex);
-      setPairStatus(prev => {
-        const next = [...prev];
-        next[nextIndex] = 'current';
-        return next;
-      });
-    } else {
-      setCompleted(true);
-      setIsActive(false);
-    }
-  };
-
   const handleInputChange = (e) => {
     if (!isActive) {
       startGame();
@@ -268,31 +256,31 @@ const IntermediateGame = () => {
     setInput(e.target.value);
   };
 
-  const resetGame = () => {
-    setCurrentWordIndex(0);
-    setInput('');
-    setScore(0);
-    setIsActive(false);
-    setCompleted(false);
-    setTotalTime(0);
-    setStartTime(null);
-    setItemTimer(getTimerForStage(stage));
-    if (stage === 2) {
-      setRandomNumbers(generateRandomNumbers());
-      setPairStatus(Array(numbersPerStage2).fill('pending'));
-    } else if (stage === 3) {
-      setRandomPairsStage3(generateRandomPairsStage3());
-      setPairStatus(Array(itemsPerStage34).fill('pending'));
-    } else if (stage === 4) {
-      setRandomNumbersStage4(generateRandomNumbersStage4());
-      setPairStatus(Array(itemsPerStage34).fill('pending'));
-    } else if (stage === 5) {
-      setRandomAlphanumericStage5(generateRandomAlphanumericStage5());
-      setPairStatus(Array(itemsStage5).fill('pending'));
-    } else {
-      setPairStatus(Array(letterPairs.length).fill('pending'));
-    }
-  };
+  // const resetGame = () => {
+  //   setCurrentWordIndex(0);
+  //   setInput('');
+  //   setScore(0);
+  //   setIsActive(false);
+  //   setCompleted(false);
+  //   setTotalTime(0);
+  //   setStartTime(null);
+  //   setItemTimer(getTimerForStage(stage));
+  //   if (stage === 2) {
+  //     setRandomNumbers(generateRandomNumbers());
+  //     setPairStatus(Array(numbersPerStage2).fill('pending'));
+  //   } else if (stage === 3) {
+  //     setRandomPairsStage3(generateRandomPairsStage3());
+  //     setPairStatus(Array(itemsPerStage34).fill('pending'));
+  //   } else if (stage === 4) {
+  //     setRandomNumbersStage4(generateRandomNumbersStage4());
+  //     setPairStatus(Array(itemsPerStage34).fill('pending'));
+  //   } else if (stage === 5) {
+  //     setRandomAlphanumericStage5(generateRandomAlphanumericStage5());
+  //     setPairStatus(Array(itemsStage5).fill('pending'));
+  //   } else {
+  //     setPairStatus(Array(letterPairs.length).fill('pending'));
+  //   }
+  // };
 
   const formatTime = (milliseconds) => {
     const seconds = Math.floor(milliseconds / 1000);

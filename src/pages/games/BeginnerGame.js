@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './BeginnerGame.css';
 import ProgressDisplay from '../../components/ProgressDisplay';
 
@@ -34,6 +34,51 @@ const BeginnerGame = () => {
   const [letterStatus, setLetterStatus] = useState(Array(alphabets.length).fill(''));
   const intervalRef = useRef(null);
   const countdownRef = useRef(null);
+
+  const finishStage = useCallback(() => {
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+    }
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+    }
+    setIsTimerRunning(false);
+    setIsPaused(false);
+    if (stage >= maxStages) {
+      setFinalCompleted(true);
+    } else {
+      setStageCompleted(true);
+    }
+  }, [stage, maxStages]);
+
+  const markLetterFailed = useCallback(() => {
+    if (stage >= 4) {
+      if (activeIndex === null) return;
+      const nextStatus = [...letterStatus];
+      nextStatus[activeIndex] = 'failed';
+      setLetterStatus(nextStatus);
+      setInput('');
+      const nextIndex = getRandomUnseenIndex(nextStatus);
+      if (nextIndex === null) {
+        finishStage();
+      } else {
+        setActiveIndex(nextIndex);
+      }
+      return;
+    }
+
+    setLetterStatus(prev => {
+      const next = [...prev];
+      next[currentIndex] = 'failed';
+      return next;
+    });
+    setInput('');
+    if (currentIndex < alphabets.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+    } else {
+      finishStage();
+    }
+  }, [stage, activeIndex, letterStatus, currentIndex, alphabets.length, finishStage]);
 
   useEffect(() => {
     if (!input) return;
@@ -75,7 +120,7 @@ const BeginnerGame = () => {
         finishStage();
       }
     }
-  }, [input, currentIndex, activeIndex, stage, letterStatus]);
+  }, [input, currentIndex, activeIndex, stage, letterStatus, finishStage]);
 
   useEffect(() => {
     setLetterTime(getLetterTimeForStage(stage));
@@ -108,7 +153,7 @@ const BeginnerGame = () => {
     if (stage > 1 && letterTime === 0 && !stageCompleted && !finalCompleted) {
       markLetterFailed();
     }
-  }, [letterTime, stage, stageCompleted, finalCompleted]);
+  }, [letterTime, stage, stageCompleted, finalCompleted, markLetterFailed]);
 
   const startTimer = () => {
     setIsTimerRunning(true);
@@ -132,51 +177,6 @@ const BeginnerGame = () => {
     setIsPaused(false);
     if (!isTimerRunning) {
       startTimer();
-    }
-  };
-
-  const markLetterFailed = () => {
-    if (stage >= 4) {
-      if (activeIndex === null) return;
-      const nextStatus = [...letterStatus];
-      nextStatus[activeIndex] = 'failed';
-      setLetterStatus(nextStatus);
-      setInput('');
-      const nextIndex = getRandomUnseenIndex(nextStatus);
-      if (nextIndex === null) {
-        finishStage();
-      } else {
-        setActiveIndex(nextIndex);
-      }
-      return;
-    }
-
-    setLetterStatus(prev => {
-      const next = [...prev];
-      next[currentIndex] = 'failed';
-      return next;
-    });
-    setInput('');
-    if (currentIndex < alphabets.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    } else {
-      finishStage();
-    }
-  };
-
-  const finishStage = () => {
-    if (countdownRef.current) {
-      clearInterval(countdownRef.current);
-    }
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-    setIsTimerRunning(false);
-    setIsPaused(false);
-    if (stage >= maxStages) {
-      setFinalCompleted(true);
-    } else {
-      setStageCompleted(true);
     }
   };
 
