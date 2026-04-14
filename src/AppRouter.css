@@ -1,0 +1,16 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.main-content {
+  display: flex;
+  flex: 1;
+}
+
+.content {
+  margin-left: 200px; /* Width of sidebar */
+  padding: 1rem;
+  flex: 1;
+}
